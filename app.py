@@ -1,12 +1,12 @@
+from pathlib import Path
+
 import mlflow
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 
-mlflow.set_tracking_uri("sqlite:///mlflow.db")
-
-# load the champion once, when the server starts
-version = mlflow.MlflowClient().get_model_version_by_alias("breast-cancer", "champion").version
-model = mlflow.sklearn.load_model(f"models:/breast-cancer/{version}")
+# load the exported model once, when the server starts
+version = int(Path("model/version.txt").read_text())
+model = mlflow.sklearn.load_model("model")
 columns = list(model.feature_names_in_)
 
 app = FastAPI()
