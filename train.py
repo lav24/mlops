@@ -1,14 +1,15 @@
 import sys
 import mlflow
-from sklearn.datasets import load_breast_cancer
+import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, recall_score
 from sklearn.model_selection import train_test_split
 
 max_depth = int(sys.argv[1]) if len(sys.argv) > 1 else 3
 
-X, y = load_breast_cancer(return_X_y=True, as_frame=True)
-y = 1 - y  # make 1 = malignant, the class we care about catching
+df = pd.read_csv("data/tumours.csv")
+X = df.drop(columns="malignant")
+y = df["malignant"]  # 1 = malignant, the class we care about catching
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.2, random_state=42, stratify=y
 )
