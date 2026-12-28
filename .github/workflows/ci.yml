@@ -1,0 +1,39 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install packages
+        run: uv sync --frozen
+
+      - name: Get data
+        run: uv run python get_data.py
+
+      - name: Train and export the model
+        run: |
+          uv run python train.py 10
+          uv run python register.py 10
+          uv run python promote.py 1
+          uv run python export_model.py
+
+      - name: Test data, model and API
+        run: uv run python -m pytest -q
+
+      - name: Build image
+        run: docker build -t cancer-api .
+
+      - name: Check the container answers
+        run: |
+          docker run -d --name cancer-api -p 8000:8000 cancer-api
+          curl --fail --silent --show-error --retry 30 --retry-delay 1 --retry-all-errors localhost:8000/health
+          curl --fail --silent --show-error -H "Content-Type: application/json" -d @patient.json localhost:8000/predict
