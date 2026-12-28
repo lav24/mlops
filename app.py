@@ -1,3 +1,6 @@
+import json
+import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import mlflow
@@ -8,6 +11,9 @@ from fastapi import FastAPI, HTTPException
 version = int(Path("model/version.txt").read_text())
 model = mlflow.sklearn.load_model("model")
 columns = list(model.feature_names_in_)
+
+log_file = Path(os.getenv("PREDICTION_LOG", "logs/predictions.jsonl"))
+log_file.parent.mkdir(parents=True, exist_ok=True)
 
 app = FastAPI()
 
@@ -25,8 +31,19 @@ def predict(measurements: dict[str, float]):
 
     patient = pd.DataFrame([measurements])[columns]
     chance = float(model.predict_proba(patient)[0, 1])
-    return {
+    result = {
         "diagnosis": "malignant" if chance > 0.5 else "benign",
         "chance_of_cancer": round(chance, 2),
         "model_version": version,
     }
+
+    # remember what we were asked and what we answered
+    record = {
+        "time": datetime.now(timezone.utc).isoformat(),
+        **result,
+        "measurements": {c: measurements[c] for c in columns},
+    }
+    with log_file.open("a") as f:
+        f.write(json.dumps(record) + "\n")
+
+    return result
